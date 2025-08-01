@@ -1,0 +1,37 @@
+{
+  "name": "financebot-generative-ui",
+  "version": "1.0.0",
+  "description": "LangGraph TypeScript agents for e-commerce support with generative UI",
+  "main": "src/agent/index.ts",
+  "scripts": {
+    "build": "tsc",
+    "dev": "tsx watch src/agent/index.ts",
+    "start": "node dist/agent/index.js",
+    "test": "jest"
+  },
+  "dependencies": {
+    "@langchain/langgraph": "^0.0.34",
+    "@langchain/langgraph-sdk": "^0.0.20",
+    "@langchain/core": "^0.2.31",
+    "@langchain/openai": "^0.2.8",
+    "zod": "^3.23.8",
+    "axios": "^1.7.7",
+    "dotenv": "^16.4.5"
+  },
+  "devDependencies": {
+    "@types/node": "^20.14.15",
+    "typescript": "^5.5.4",
+    "tsx": "^4.16.5",
+    "jest": "^29.7.0",
+    "@types/jest": "^29.5.12"
+  },
+  "keywords": [
+    "langgraph",
+    "typescript",
+    "generative-ui",
+    "ecommerce",
+    "ai-agents"
+  ],
+  "author": "SupportBot Pro",
+  "license": "MIT"
+}

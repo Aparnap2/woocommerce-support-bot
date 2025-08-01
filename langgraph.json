@@ -1,0 +1,11 @@
+{
+  "node_version": "20",
+  "dependencies": ["."],
+  "graphs": {
+    "ecommerce-support": "./src/agent/index.ts:graph"
+  },
+  "ui": {
+    "ecommerce-support": "./src/agent/ui.tsx"
+  },
+  "env": ".env"
+}

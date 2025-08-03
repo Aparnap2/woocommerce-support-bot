@@ -450,7 +450,29 @@ Be precise and extract only clearly mentioned information."""
     ) -> Dict[str, Any]:
         """Analyze products with Neo4j Graphiti for enhanced recommendations."""
         try:
-            # TODO: Implement Neo4j Graphiti integration
+            # Implement Neo4j Graphiti integration for personalized recommendations
+            from app.services.neo4j_graphiti import neo4j_graphiti_service
+            
+            try:
+                # Get personalized recommendations from Neo4j
+                neo4j_recommendations = await neo4j_graphiti_service.get_product_recommendations(
+                    customer_id=customer_id,
+                    category=search_intent.get("category"),
+                    limit=5
+                )
+                
+                if neo4j_recommendations:
+                    logger.info(f"Neo4j recommendations: {len(neo4j_recommendations)} products")
+                    # Enhance recommendations with Neo4j insights
+                    for rec in neo4j_recommendations:
+                        rec["source"] = "neo4j_personalized"
+                        rec["personalization_score"] = rec.get("confidence", 0.5)
+                    
+                    recommendations.extend(neo4j_recommendations)
+                
+            except Exception as e:
+                logger.warning(f"Neo4j recommendations failed: {e}")
+                # Continue with WooCommerce-only recommendations
             # This would analyze customer behavior, product relationships, and purchase patterns
             
             search_results = state.get("search_results", [])

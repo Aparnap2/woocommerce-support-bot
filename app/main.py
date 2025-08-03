@@ -13,6 +13,8 @@ from app.redis_client import redis_client
 from app.services.openrouter import openrouter_service
 from app.models import Message, EcommerceAgentState, CustomerContext
 from app.agents.product_info_agent import product_info_agent
+from app.utils.security import sanitize_log_input
+from app.middleware.csrf import CSRFMiddleware, get_csrf_token
 
 # Import all LangGraph agent routers
 from app.api.order_status_endpoints import router as order_status_router
@@ -20,6 +22,10 @@ from app.api.refund_endpoints import router as refund_router
 from app.api.product_endpoints import router as product_router
 from app.api.analytics_endpoints import router as analytics_router
 from app.api.woocommerce_webhooks import router as webhook_router
+from app.api.wordpress_oauth_endpoints import router as wordpress_oauth_router
+from app.api.fresh_data_endpoints import router as fresh_data_router
+from app.api.neo4j_real_endpoints import router as neo4j_real_router
+from app.api.real_woocommerce_endpoints import router as real_woocommerce_router
 
 # Configure logging
 logging.basicConfig(
@@ -50,6 +56,14 @@ async def lifespan(app: FastAPI):
         else:
             logger.warning("OpenRouter service health check failed")
         
+        # Initialize Neo4j real operations
+        try:
+            from app.services.neo4j_real_operations import neo4j_real_operations_service
+            await neo4j_real_operations_service.connect()
+            logger.info("Neo4j real operations service connected")
+        except Exception as e:
+            logger.warning(f"Neo4j real operations service connection failed: {e}")
+        
         logger.info("Application startup completed successfully")
         
     except Exception as e:
@@ -69,6 +83,14 @@ async def lifespan(app: FastAPI):
         # Disconnect from Redis
         await redis_client.disconnect()
         logger.info("Redis connection closed")
+        
+        # Disconnect from Neo4j
+        try:
+            from app.services.neo4j_real_operations import neo4j_real_operations_service
+            await neo4j_real_operations_service.disconnect()
+            logger.info("Neo4j real operations service disconnected")
+        except Exception as e:
+            logger.error(f"Neo4j disconnect error: {e}")
         
         logger.info("Application shutdown completed successfully")
         
@@ -94,12 +116,19 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
+# Add CSRF protection middleware
+app.add_middleware(CSRFMiddleware)
+
 # Include all LangGraph agent routers
 app.include_router(order_status_router)
 app.include_router(refund_router)
 app.include_router(product_router)
 app.include_router(analytics_router)
 app.include_router(webhook_router)
+app.include_router(wordpress_oauth_router)
+app.include_router(fresh_data_router)
+app.include_router(neo4j_real_router)
+app.include_router(real_woocommerce_router)
 
 
 @app.get("/")
@@ -111,6 +140,12 @@ async def root():
         "status": "running",
         "message": "SupportBot Pro API is running successfully"
     }
+
+
+@app.get("/csrf-token")
+async def get_csrf_token_endpoint():
+    """Get CSRF token for client requests."""
+    return {"csrf_token": get_csrf_token()}
 
 
 @app.get("/health")
@@ -145,11 +180,20 @@ async def health_check():
         logger.error(f"WooCommerce health check failed: {e}")
         woocommerce_status = "unhealthy"
     
+    # Check Neo4j real operations
+    try:
+        from app.services.neo4j_real_operations import neo4j_real_operations_service
+        neo4j_status = "healthy" if await neo4j_real_operations_service.health_check() else "unhealthy"
+    except Exception as e:
+        logger.error(f"Neo4j real operations health check failed: {e}")
+        neo4j_status = "unhealthy"
+    
     overall_status = "healthy" if all([
         db_status == "healthy",
         redis_status == "healthy",
         openrouter_status == "healthy",
-        woocommerce_status == "healthy"
+        woocommerce_status == "healthy",
+        neo4j_status == "healthy"
     ]) else "unhealthy"
     
     health_data = {
@@ -158,7 +202,8 @@ async def health_check():
             "database": db_status,
             "redis": redis_status,
             "openrouter": openrouter_status,
-            "woocommerce": woocommerce_status
+            "woocommerce": woocommerce_status,
+            "neo4j_real_operations": neo4j_status
         },
         "version": settings.app_version
     }
@@ -217,8 +262,8 @@ async def parse_search_query(request: ParseSearchRequest):
         return search_query.model_dump()
         
     except Exception as e:
-        logger.error(f"Error parsing search query: {e}")
-        raise HTTPException(status_code=500, detail=f"Failed to parse search query: {str(e)}")
+        logger.error(f"Error parsing search query: {sanitize_log_input(e)}")
+        raise HTTPException(status_code=500, detail="Failed to parse search query")
 
 
 @app.post("/api/search-products")
@@ -236,8 +281,8 @@ async def search_products_endpoint(request: SearchProductsRequest):
         return search_result.model_dump()
         
     except Exception as e:
-        logger.error(f"Error searching products: {e}")
-        raise HTTPException(status_code=500, detail=f"Failed to search products: {str(e)}")
+        logger.error(f"Error searching products: {sanitize_log_input(e)}")
+        raise HTTPException(status_code=500, detail="Failed to search products")
 
 
 @app.post("/api/generate-recommendations")
@@ -266,8 +311,8 @@ async def generate_recommendations_endpoint(request: GenerateRecommendationsRequ
         return recommendations.model_dump()
         
     except Exception as e:
-        logger.error(f"Error generating recommendations: {e}")
-        raise HTTPException(status_code=500, detail=f"Failed to generate recommendations: {str(e)}")
+        logger.error(f"Error generating recommendations: {sanitize_log_input(e)}")
+        raise HTTPException(status_code=500, detail="Failed to generate recommendations")
 
 
 @app.post("/api/check-inventory")
@@ -282,8 +327,8 @@ async def check_inventory_endpoint(request: CheckInventoryRequest):
         return inventory
         
     except Exception as e:
-        logger.error(f"Error checking inventory: {e}")
-        raise HTTPException(status_code=500, detail=f"Failed to check inventory: {str(e)}")
+        logger.error(f"Error checking inventory: {sanitize_log_input(e)}")
+        raise HTTPException(status_code=500, detail="Failed to check inventory")
 
 
 @app.get("/api/product/{product_id}")
@@ -300,8 +345,8 @@ async def get_product_by_id(product_id: str):
     except HTTPException:
         raise
     except Exception as e:
-        logger.error(f"Error getting product: {e}")
-        raise HTTPException(status_code=500, detail=f"Failed to get product: {str(e)}")
+        logger.error(f"Error getting product: {sanitize_log_input(e)}")
+        raise HTTPException(status_code=500, detail="Failed to get product")
 
 
 @app.post("/api/process-product-query")
@@ -328,8 +373,8 @@ async def process_product_query_endpoint(request: Dict[str, Any]):
         return response.model_dump()
         
     except Exception as e:
-        logger.error(f"Error processing product query: {e}")
-        raise HTTPException(status_code=500, detail=f"Failed to process query: {str(e)}")
+        logger.error(f"Error processing product query: {sanitize_log_input(e)}")
+        raise HTTPException(status_code=500, detail="Failed to process query")
 
 
 if __name__ == "__main__":

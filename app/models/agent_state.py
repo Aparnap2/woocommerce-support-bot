@@ -221,6 +221,56 @@ class SessionMetadata(BaseModel):
     expires_at: Optional[datetime] = None
 
 
+class ConversationState(BaseModel):
+    """Current conversation state and context."""
+    current_intent: str = "general"
+    confidence_score: float = 0.0
+    context_data: Dict[str, Any] = Field(default_factory=dict)
+    last_agent: Optional[str] = None
+    requires_escalation: bool = False
+    session_id: Optional[str] = None
+
+
+class AgentAction(BaseModel):
+    """Agent action tracking for audit and analysis."""
+    action_id: str = Field(default_factory=lambda: str(uuid4()))
+    agent_type: str
+    action_type: str
+    parameters: Dict[str, Any] = Field(default_factory=dict)
+    result: Optional[Dict[str, Any]] = None
+    timestamp: datetime = Field(default_factory=datetime.utcnow)
+    execution_time_ms: Optional[int] = None
+    success: bool = True
+    error_message: Optional[str] = None
+
+
+class AgentState(BaseModel):
+    """Complete agent state for e-commerce support interactions."""
+    conversation_id: str = Field(default_factory=lambda: str(uuid4()))
+    customer_context: Optional[CustomerContext] = None
+    conversation_state: Optional[ConversationState] = None
+    messages: List[Message] = Field(default_factory=list)
+    ui_messages: List[UIMessage] = Field(default_factory=list)
+    agent_actions: List[AgentAction] = Field(default_factory=list)
+    escalation_level: int = 0
+    created_at: datetime = Field(default_factory=datetime.utcnow)
+    updated_at: datetime = Field(default_factory=datetime.utcnow)
+    
+    def to_dict(self) -> Dict[str, Any]:
+        """Convert state to dictionary for serialization."""
+        return {
+            "conversation_id": self.conversation_id,
+            "customer_context": self.customer_context.model_dump() if self.customer_context else None,
+            "conversation_state": self.conversation_state.model_dump() if self.conversation_state else None,
+            "messages": [msg.model_dump() for msg in self.messages],
+            "ui_messages": [ui_msg.model_dump() for ui_msg in self.ui_messages],
+            "agent_actions": [action.model_dump() for action in self.agent_actions],
+            "escalation_level": self.escalation_level,
+            "created_at": self.created_at.isoformat(),
+            "updated_at": self.updated_at.isoformat()
+        }
+
+
 class EcommerceAgentState(BaseModel):
     """Core agent state with typed message and UI arrays."""
     messages: List[Message] = Field(default_factory=list)

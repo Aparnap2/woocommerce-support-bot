@@ -7,6 +7,7 @@ from pydantic import BaseModel
 
 from app.models import EcommerceAgentState, Message, CustomerContext
 from app.services.openrouter import openrouter_service, LLMResponse
+from app.utils.security import sanitize_log_input
 
 logger = logging.getLogger(__name__)
 
@@ -120,11 +121,11 @@ Be precise and consider the conversation context."""
             if response.success and response.structured_data:
                 return IntentClassification(**response.structured_data)
             else:
-                logger.warning(f"LLM intent classification failed: {response.error}")
+                logger.warning(f"LLM intent classification failed: {sanitize_log_input(response.error)}")
                 return self._fallback_pattern_matching(message)
                 
         except Exception as e:
-            logger.error(f"Intent classification error: {e}")
+            logger.error(f"Intent classification error: {sanitize_log_input(e)}")
             return self._fallback_pattern_matching(message)
 
     def _build_conversation_context(self, conversation_history: List[Message]) -> str:

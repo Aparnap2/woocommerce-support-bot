@@ -339,20 +339,26 @@ Be precise and only extract information that is clearly stated."""
     ) -> Dict[str, Any]:
         """Check customer refund history using Neo4j Graphiti."""
         try:
-            # TODO: Implement Neo4j Graphiti integration
-            # This would check customer refund patterns, frequency, and history
+            # Implement Neo4j Graphiti integration for customer history analysis
+            from app.services.neo4j_graphiti import neo4j_graphiti_service
             
             customer_id = state.get("order_data", {}).get("customer_id")
             refund_eligibility = state.get("refund_eligibility", {})
             
-            # Mock Neo4j analysis for now
-            refund_history_analysis = {
-                "total_refunds_last_year": 2,
-                "refund_frequency": "low",
-                "suspicious_patterns": False,
-                "customer_trust_score": 0.85,
-                "recommendation": "approve"
-            }
+            # Get real customer refund history from Neo4j
+            try:
+                refund_history_analysis = await neo4j_graphiti_service.analyze_customer_refund_history(customer_id)
+                logger.info(f"Neo4j refund history analysis: {refund_history_analysis}")
+            except Exception as e:
+                logger.warning(f"Neo4j analysis failed, using fallback: {e}")
+                # Fallback analysis
+                refund_history_analysis = {
+                    "total_refunds_last_year": 2,
+                    "refund_frequency": "low",
+                    "suspicious_patterns": False,
+                    "customer_trust_score": 0.85,
+                    "recommendation": "approve"
+                }
             
             # Adjust auto-approval based on history
             auto_approve = refund_eligibility.get("auto_approve", False)

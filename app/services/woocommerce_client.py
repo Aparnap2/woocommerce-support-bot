@@ -14,6 +14,8 @@ import httpx
 from urllib.parse import urlencode
 import json
 
+from app.utils.security import sanitize_log_input
+
 from app.config import settings
 from app.models.woocommerce_models import (
     WooCommerceOrder, WooCommerceProduct, WooCommerceCustomer, WooCommerceCoupon,
@@ -21,6 +23,7 @@ from app.models.woocommerce_models import (
     WooCommerceAPIResponse
 )
 from app.services.wordpress_oauth import wordpress_oauth_service, WordPressAuthToken
+from app.utils.security import sanitize_log_input, generate_csrf_token, validate_csrf_token
 
 logger = logging.getLogger(__name__)
 
@@ -237,10 +240,10 @@ class WooCommerceClient:
             if e.status_code == 404:
                 logger.info(f"Order {order_id} not found")
                 return None
-            logger.error(f"Error fetching order {order_id}: {e}")
+            logger.error(f"Error fetching order {order_id}: {sanitize_log_input(e)}")
             raise
         except Exception as e:
-            logger.error(f"Unexpected error fetching order {order_id}: {e}")
+            logger.error(f"Unexpected error fetching order {order_id}: {sanitize_log_input(e)}")
             return None
     
     async def get_customer_orders(
@@ -290,7 +293,7 @@ class WooCommerceClient:
             return [WooCommerceOrder(**order_data) for order_data in response_data]
             
         except Exception as e:
-            logger.error(f"Error fetching customer {customer_id} orders: {e}")
+            logger.error(f"Error fetching customer {customer_id} orders: {sanitize_log_input(e)}")
             return []
     
     async def update_order_status(
@@ -330,7 +333,7 @@ class WooCommerceClient:
             return WooCommerceOrder(**response_data)
             
         except Exception as e:
-            logger.error(f"Error updating order {order_id} status: {e}")
+            logger.error(f"Error updating order {order_id} status: {sanitize_log_input(e)}")
             return None
     
     # Product operations
@@ -345,10 +348,10 @@ class WooCommerceClient:
             if e.status_code == 404:
                 logger.info(f"Product {product_id} not found")
                 return None
-            logger.error(f"Error fetching product {product_id}: {e}")
+            logger.error(f"Error fetching product {product_id}: {sanitize_log_input(e)}")
             raise
         except Exception as e:
-            logger.error(f"Unexpected error fetching product {product_id}: {e}")
+            logger.error(f"Unexpected error fetching product {product_id}: {sanitize_log_input(e)}")
             return None
     
     async def search_products(
@@ -377,7 +380,7 @@ class WooCommerceClient:
             return [WooCommerceProduct(**product_data) for product_data in response_data]
             
         except Exception as e:
-            logger.error(f"Error searching products: {e}")
+            logger.error(f"Error searching products: {sanitize_log_input(e)}")
             return []
     
     # Customer operations
@@ -404,10 +407,10 @@ class WooCommerceClient:
             if e.status_code == 404:
                 logger.info(f"Customer {customer_id} not found")
                 return None
-            logger.error(f"Error fetching customer {customer_id}: {e}")
+            logger.error(f"Error fetching customer {customer_id}: {sanitize_log_input(e)}")
             raise
         except Exception as e:
-            logger.error(f"Unexpected error fetching customer {customer_id}: {e}")
+            logger.error(f"Unexpected error fetching customer {customer_id}: {sanitize_log_input(e)}")
             return None
     
     # Refund operations
@@ -446,7 +449,7 @@ class WooCommerceClient:
             return {"success": True, "refund": response_data}
             
         except Exception as e:
-            logger.error(f"Error creating refund for order {order_id}: {e}")
+            logger.error(f"Error creating refund for order {order_id}: {sanitize_log_input(e)}")
             return {"success": False, "error": str(e)}
     
     # Access validation methods
@@ -478,7 +481,7 @@ class WooCommerceClient:
             return False
             
         except Exception as e:
-            logger.error(f"Error validating order access: {e}")
+            logger.error(f"Error validating order access: {sanitize_log_input(e)}")
             return False
     
     async def _validate_customer_access(self, customer_id: int, user_id: int) -> bool:
@@ -497,7 +500,7 @@ class WooCommerceClient:
             return customer and customer.email == user.email
             
         except Exception as e:
-            logger.error(f"Error validating customer access: {e}")
+            logger.error(f"Error validating customer access: {sanitize_log_input(e)}")
             return False
     
     async def _validate_admin_access(self, user_id: int) -> bool:
@@ -510,7 +513,7 @@ class WooCommerceClient:
             return "administrator" in user.roles or "shop_manager" in user.roles
             
         except Exception as e:
-            logger.error(f"Error validating admin access: {e}")
+            logger.error(f"Error validating admin access: {sanitize_log_input(e)}")
             return False
     
     async def health_check(self) -> bool:
@@ -519,7 +522,7 @@ class WooCommerceClient:
             await self._make_request("GET", "system_status")
             return True
         except Exception as e:
-            logger.error(f"WooCommerce API health check failed: {e}")
+            logger.error(f"WooCommerce API health check failed: {sanitize_log_input(e)}")
             return False
 
 

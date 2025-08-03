@@ -724,7 +724,7 @@ const orderStatusAgent = async (
   
   const orderId = orderIdMatch[0];
   
-  // Fetch order data from e-commerce platform (Shopify/WooCommerce)
+  // Fetch order data from e-commerce platform (/WooCommerce)
   const orderData = await fetchOrderData(orderId);
   
   if (orderData) {
@@ -1039,7 +1039,7 @@ export default function SupportChatPage() {
 - **Backend**: Python FastAPI with LangGraph, OpenRouter integration
 - **Database**: PostgreSQL (Docker), Redis (Docker), Neo4j (Docker) for customer memory
 - **AI Models**: OpenRouter (Claude, GPT-4, Gemini) with intelligent model selection
-- **E-commerce**: Shopify API, WooCommerce API, Stripe webhooks
+- **E-commerce**:  API, WooCommerce API, Stripe webhooks
 
 ### **Security & Data Flow**
 ```typescript
@@ -1073,7 +1073,7 @@ interface ComponentSecurityContext {
 - Configure secure data models and validation
 
 ### **Week 3-4: E-commerce Integration**
-- Build Shopify/WooCommerce API connections
+- Build /WooCommerce API connections
 - Implement order status and refund processing agents
 - Create product search and information components
 

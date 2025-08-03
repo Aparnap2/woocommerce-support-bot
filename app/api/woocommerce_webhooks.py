@@ -17,6 +17,7 @@ from app.config import settings
 from app.models.woocommerce_models import WooCommerceOrder, WooCommerceProduct, WooCommerceCustomer
 from app.services.woocommerce_client import woocommerce_client
 from app.redis_client import redis_client
+from app.services.data_freshness_manager import data_freshness_manager
 
 logger = logging.getLogger(__name__)
 
@@ -123,6 +124,13 @@ async def order_created_webhook(
         # Cache order data for real-time access
         background_tasks.add_task(cache_order_update, order_data)
         
+        # Invalidate fresh data cache to ensure users get updated info
+        background_tasks.add_task(
+            data_freshness_manager.handle_webhook_update,
+            "order.created",
+            order_data
+        )
+        
         logger.info(f"Order created webhook received for order {order_data.get('id')}")
         
         return JSONResponse({"status": "success", "message": "Order created webhook processed"})
@@ -161,6 +169,13 @@ async def order_updated_webhook(
         order_id = str(order_data.get("id"))
         cache_key = f"wc_order:{order_id}"
         await redis_client.delete(cache_key)
+        
+        # Invalidate fresh data cache to ensure users get updated info
+        background_tasks.add_task(
+            data_freshness_manager.handle_webhook_update,
+            "order.updated",
+            order_data
+        )
         
         logger.info(f"Order updated webhook received for order {order_id}, status: {order_data.get('status')}")
         

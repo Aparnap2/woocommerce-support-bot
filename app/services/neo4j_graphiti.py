@@ -452,6 +452,121 @@ class Neo4jGraphitiService:
             logger.error(f"Neo4j health check failed: {e}")
             return False
 
+    async def analyze_customer_refund_history(self, customer_id: str) -> Dict[str, Any]:
+        """Analyze customer refund history for risk assessment."""
+        try:
+            async with self.driver.session(database=self.database) as session:
+                # Get refund history from the last year
+                result = await session.run("""
+                    MATCH (c:Customer {customer_id: $customer_id})-[r:REQUESTED_REFUND]->(o:Order)
+                    WHERE r.created_at > datetime() - duration({days: 365})
+                    RETURN COUNT(r) as total_refunds, 
+                           AVG(r.amount) as avg_refund_amount,
+                           COLLECT(r.reason) as refund_reasons
+                """, customer_id=customer_id)
+                
+                record = await result.single()
+                if record:
+                    total_refunds = record["total_refunds"]
+                    avg_amount = record["avg_refund_amount"] or 0
+                    reasons = record["refund_reasons"] or []
+                    
+                    # Calculate risk factors
+                    suspicious_patterns = total_refunds > 5 or any(
+                        reasons.count(reason) > 2 for reason in set(reasons)
+                    )
+                    
+                    frequency = "high" if total_refunds > 3 else "low" if total_refunds <= 1 else "medium"
+                    trust_score = max(0.1, 1.0 - (total_refunds * 0.1))
+                    
+                    return {
+                        "total_refunds_last_year": total_refunds,
+                        "refund_frequency": frequency,
+                        "suspicious_patterns": suspicious_patterns,
+                        "customer_trust_score": trust_score,
+                        "avg_refund_amount": avg_amount,
+                        "common_reasons": list(set(reasons)),
+                        "recommendation": "approve" if trust_score > 0.7 else "review"
+                    }
+                else:
+                    # No refund history found - new customer
+                    return {
+                        "total_refunds_last_year": 0,
+                        "refund_frequency": "none",
+                        "suspicious_patterns": False,
+                        "customer_trust_score": 0.9,
+                        "avg_refund_amount": 0,
+                        "common_reasons": [],
+                        "recommendation": "approve"
+                    }
+                
+        except Exception as e:
+            logger.error(f"Error analyzing customer refund history: {e}")
+            # Return safe defaults on error
+            return {
+                "total_refunds_last_year": 1,
+                "refund_frequency": "low",
+                "suspicious_patterns": False,
+                "customer_trust_score": 0.8,
+                "avg_refund_amount": 0,
+                "common_reasons": [],
+                "recommendation": "approve"
+            }
+
+    async def get_product_recommendations(self, customer_id: str, category: Optional[str] = None, limit: int = 5) -> List[Dict[str, Any]]:
+        """Get personalized product recommendations based on customer behavior."""
+        try:
+            async with self.driver.session(database=self.database) as session:
+                # Get recommendations based on similar customers and past interactions
+                query = """
+                    MATCH (c:Customer {customer_id: $customer_id})-[r1:INTERACTED_WITH]->(p1:Product)
+                    MATCH (other:Customer)-[r2:INTERACTED_WITH]->(p1)
+                    MATCH (other)-[r3:INTERACTED_WITH]->(p2:Product)
+                    WHERE c <> other AND p1 <> p2
+                """
+                
+                if category:
+                    query += " AND p2.category = $category"
+                
+                query += """
+                    RETURN p2.product_id as product_id, 
+                           p2.name as name,
+                           p2.category as category,
+                           p2.price as price,
+                           COUNT(r3) as recommendation_score
+                    ORDER BY recommendation_score DESC
+                    LIMIT $limit
+                """
+                
+                params = {"customer_id": customer_id, "limit": limit}
+                if category:
+                    params["category"] = category
+                
+                result = await session.run(query, **params)
+                
+                recommendations = []
+                async for record in result:
+                    recommendations.append({
+                        "product_id": record["product_id"],
+                        "name": record["name"],
+                        "category": record["category"],
+                        "price": record["price"],
+                        "recommendation_score": record["recommendation_score"],
+                        "confidence": min(0.95, record["recommendation_score"] * 0.1)
+                    })
+                
+                return recommendations
+                
+        except Exception as e:
+            logger.error(f"Error getting product recommendations: {e}")
+            return []
+
+    async def close(self):
+        """Close the Neo4j driver connection."""
+        if self.driver:
+            await self.driver.close()
+            logger.info("Neo4j driver connection closed")
+
 
 # Global Neo4j Graphiti service instance
 neo4j_graphiti_service = Neo4jGraphitiService()

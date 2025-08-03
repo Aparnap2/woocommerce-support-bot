@@ -284,7 +284,20 @@ Be precise and extract only clearly mentioned information."""
     ) -> Dict[str, Any]:
         """Analyze metrics with Neo4j Graphiti for deeper insights."""
         try:
-            # TODO: Implement Neo4j Graphiti integration
+            # Implement Neo4j Graphiti integration for customer insights
+            from app.services.neo4j_graphiti import neo4j_graphiti_service
+            
+            try:
+                customer_insights = await neo4j_graphiti_service.analyze_customer_behavior(customer_id)
+                logger.info(f"Neo4j customer insights: {customer_insights}")
+                
+                # Enhance analytics with Neo4j data
+                analytics_data["customer_insights"] = customer_insights
+                analytics_data["personalization_score"] = customer_insights.get("behavior_score", 0.5)
+                
+            except Exception as e:
+                logger.warning(f"Neo4j customer insights failed: {e}")
+                # Continue with basic analytics
             # This would analyze customer journey patterns, agent-customer relationships,
             # issue resolution paths, and predictive analytics
             
